@@ -85,16 +85,31 @@ vendor/
 
 Dart 侧的桥在 `lib/core/platform/glass_nav_bar.dart`，各列表页在末尾补 `GlassNavBar.contentInset`，让内容能滚到胶囊底下穿过。
 
+底栏末位固定一个**设置**页签（`HomeMenu.settings`）：它不参与「导航显示设置」里的显隐与拖动排序，`AppSettingsController.normalizeMenuIds` 每次都把它归一化到最后一位。原先左上角菜单里的关于 / 历史记录 / 备份与恢复已全部收进这一页，菜单因此只剩桌面端的「新窗口播放」入口（鸿蒙端不再渲染按钮）。
+
+设置页新增两块社区内容：粉丝群（Telegram 频道、Telegram 群、QQ 群二维码）与赞赏码，链接常量在 `lib/features/settings/settings_page.dart` 顶部，二维码素材在 `assets/images/community/`。
+
 ## 安装
 
-从 [Releases](https://github.com/docomola/pure_live_ohos/releases) 下载最新的 `pure_live_ohos-*.hap`（**debug 签名**，需开启开发者模式）：
+从 [Releases](https://github.com/docomola/pure_live_ohos/releases) 下载 `pure_live_ohos-1.2.0-unsigned.hap`。
+
+这个包**未签名**，`hdc install` 会直接拒绝。用你自己的发布证书与 Profile 签一遍再装：
 
 ```bash
-hdc install -r pure_live_ohos-1.1.0.hap
+# 1. 签名（hap-sign-tool 在 DevEco SDK 的 toolchains/lib 下）
+java -jar "$DEVECO_SDK_HOME/default/openharmony/toolchains/lib/hap-sign-tool.jar" sign-app \
+  -mode localSign \
+  -keyAlias "<alias>" -keyPwd "<keyPwd>" \
+  -keystoreFile "<release.p12>" -keystorePwd "<storePwd>" \
+  -appCertFile "<release.cer>" -profileFile "<release.p7b>" \
+  -inFile pure_live_ohos-1.2.0-unsigned.hap -outFile pure_live_ohos-1.2.0.hap
+
+# 2. 安装并启动
+hdc install -r pure_live_ohos-1.2.0.hap
 hdc shell aa start -b com.purelive.pure_live -a EntryAbility
 ```
 
-> debug 签名 HAP 仅供开发测试，不能上架应用市场。做正式发布需要换成自己的发布证书与 Profile。
+> 没有发布证书的话，用 DevEco Studio 打开 `ohos/` 工程、在 `Project Structure → Signing Configs` 里勾自动签名（debug 证书），再跑 `bash tool/build_hap.sh` 自己出 `entry-default-signed.hap` 安装。debug 签名仅供开发测试，不能上架应用市场。
 
 各版本的改动见 [RELEASE_NOTES_OHOS.md](RELEASE_NOTES_OHOS.md)。
 
@@ -111,6 +126,7 @@ export JAVA_HOME="/path/to/DevEco Studio/jbr"
 # 2. 构建
 bash tool/build_hap.sh
 # 产物：build/ohos/hap/entry-default-signed.hap
+# 未签名包：ohos/entry/build/default/outputs/default/entry-default-unsigned.hap
 ```
 
 更细的环境说明、已验证范围与已知限制见 [README_HARMONYOS.md](README_HARMONYOS.md)。
@@ -120,13 +136,18 @@ bash tool/build_hap.sh
 真机 nova 14 Pro（HarmonyOS 7.0.0.111 / API 26）：
 
 - release 与 debug HAP 覆盖安装、冷启动正常，启动阶段无白屏与 logo
-- 首页热门列表、分区网格、关注列表、录制中心四个页签切换正常，悬浮底栏全程在位
+- 首页热门列表、分区网格、关注列表、录制中心、设置五个页签切换正常，悬浮底栏全程在位
 - 底部导航为官方 HDS 沉浸光感材质（`IMMERSIVE` + `EXQUISITE`），背景实时模糊，Flutter 触摸未被原生层拦截
 - 直播全屏可强制横屏，退出全屏回竖屏
+- 全屏状态下按系统返回键回竖屏播放页，再按一次回首页且底栏五个页签恢复
+- 播放页点击画面呼出控制栏，停留约 8 秒后自动隐藏
+- 弱网起播显示封面 + 「正在缓冲…」，播稳后无缝揭开；中途卡顿由中心转圈接管
 - B 站 HTTP-FLV 直播流可播放，外接纹理正常出画，弹幕叠加正常
 
 ## 已知限制
 
+- Release 只提供未签名 HAP，需要自行签名后才能安装
+- 起播等待没有从物理上消除，只是用封面与转圈遮蔽；彻底解决要做码率自适应（弱网自动降清晰度或切 CDN 线路）
 - 不支持 RTMP（AVPlayer 限制）
 - 部分 plus 系列插件缺少 Ohos 实现，当前用超时兜底
 - 代码中保留了少量诊断日志（`nativeTrace`），稳定后可移除

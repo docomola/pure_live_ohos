@@ -1,7 +1,7 @@
 name: pure_live
 description: 纯粹直播,一款开源的第三方多平台直播聚合播放器.
 publish_to: none
-version: 3.1.19+4108
+version: 1.2.0+1200000
 
 environment:
   sdk: ^3.13.0
@@ -315,6 +315,7 @@ flutter:
     - assets/
     - assets/shaders/
     - assets/images/
+    - assets/images/community/
     - assets/images/video/
     - assets/icons/
     - assets/webdav/
