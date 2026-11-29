@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/utils/event_bus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:pure_live/shared/platforms/emoji_manager.dart';
@@ -418,6 +419,8 @@ class LivePlayController extends GetxController
   /// out of this pre-pop path prevents a failed gesture from leaving the room
   /// visible after its player listeners have already been removed.
   Future<void> exitPresentationForSystemBack() async {
+    plTrace('[presentation] exit requested handling=$_handlingSystemBackPresentation '
+        'closed=$isClosed/${_ownerClosed} mode=${state.value.ui.screenMode}');
     if (_handlingSystemBackPresentation || isClosed || _ownerClosed) return;
     _handlingSystemBackPresentation = true;
 

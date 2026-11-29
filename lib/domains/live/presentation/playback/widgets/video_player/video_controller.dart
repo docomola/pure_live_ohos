@@ -5,6 +5,7 @@ import 'dart:developer';
 import 'iptv_programme_policy.dart';
 
 import 'package:flutter/scheduler.dart';
+import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/platform_utils.dart' as pure_platform;
 import 'package:media_core/media_core.dart';
@@ -341,11 +342,16 @@ Future<void> exitFullscreenWithOrientationRestore({
 }
 
 class VideoController with ChangeNotifier implements DanmakuSettingsSource, PlayerUiController {
-  // Two seconds was shorter than the orientation animation plus an
-  // accessibility scan on phones, so controls could disappear before a user
-  // reached Fullscreen or the local composer. Four seconds matches common
-  // media-control behavior while any focused editor/menu still pins the bar.
-  static const _controllerHideDelay = Duration(seconds: 5);
+  // 两秒曾短于转屏动画加无障碍扫描，控制栏会在用户够到全屏/字幕按钮之前消失；
+  // 五秒又刚好卡在「手指刚离开屏幕」的边界上。八秒是移动端视频应用的常见档位，
+  // 配合 [_controllerRevealGrace] 保证「点屏幕叫出控制栏」之后一定留足操作时间。
+  static const _controllerHideDelay = Duration(seconds: 8);
+
+  /// 控制栏刚出现的这段时间内，再点画面只续期，不当作「收回」。
+  ///
+  /// 没有这个宽限期时，进入直播间自动亮起的控制栏会在用户第一次点屏幕时被
+  /// 当成"第二次点击"直接收起 —— 表现就是"点一下刚出来就没了"。
+  static const _controllerRevealGrace = Duration(milliseconds: 1500);
   static const _fullscreenDelay = Duration(milliseconds: 1000);
   static const _volumeHideDelay = Duration(seconds: 1);
   static const _epgLookBackDays = 2;
@@ -909,9 +915,24 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
 
   void enableController() {
     if (_isDisposed) return;
+    if (!showController.value) {
+      _controllerShownAtMs = _controllerIdleClock.elapsedMilliseconds;
+    }
     showController.value = true;
     _armControllerHide();
   }
+
+  /// 控制栏这一次已经亮了多久。用于区分「叫出控制栏的第一次点击」和
+  /// 「控制栏稳定显示时收回它的第二次点击」。
+  Duration get controllerVisibleFor {
+    if (!showController.value) return Duration.zero;
+    final int? shownAt = _controllerShownAtMs;
+    if (shownAt == null) return _controllerRevealGrace;
+    return Duration(milliseconds: _controllerIdleClock.elapsedMilliseconds - shownAt);
+  }
+
+  /// 控制栏是否稳定显示到可以响应「点画面收回」。
+  bool get canTapToHideController => showController.value && controllerVisibleFor >= _controllerRevealGrace;
 
   void _armControllerHide() {
     if (_isDisposed) return;
@@ -933,6 +954,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
       return;
     }
     _controllerHideDeadlineMs = null;
+    _controllerShownAtMs = null;
     showController.value = false;
   }
 
@@ -977,6 +999,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   void toggleController() {
     if (showController.value) {
       showController.value = false;
+      _controllerShownAtMs = null;
       stopHideController();
     } else {
       enableController();
@@ -1399,6 +1422,8 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   bool _fullscreenTransitioning = false;
 
   Future<void> toggleFullScreen() async {
+    plTrace('[fullscreen] toggle transitioning=$_fullscreenTransitioning '
+        'system=${GlobalPlayerService.instance.player.isSystemFullscreen.value} mode=${_livePlayController.state.value.ui.screenMode}');
     if (_fullscreenTransitioning) return;
     _fullscreenTransitioning = true;
     showLocked.value = false;
@@ -1728,6 +1753,8 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   Timer? showControllerTimer;
   final Stopwatch _controllerIdleClock = Stopwatch();
   int? _controllerHideDeadlineMs;
+  /// 控制栏本轮的亮起时刻（与 [_controllerIdleClock] 同一时间基）。
+  int? _controllerShownAtMs;
   final _controlHoverOwners = <Object>{};
   final _legacyControlHoverOwner = Object();
   bool get _isMouseOverController => _controlHoverOwners.isNotEmpty;

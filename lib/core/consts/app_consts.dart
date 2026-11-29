@@ -8,10 +8,16 @@ enum HomeMenu {
   popular('popular'),
   areas('areas'),
   favorites('favorites'),
-  record('record');
+  record('record'),
+  // 设置是固定栏目：永远排在底栏最后一位，不参与「导航显示设置」里的显隐与
+  // 拖动排序（见 AppSettingsController.normalizeMenuIds / toggleMenuVisibility）。
+  settings('settings');
 
   final String id;
   const HomeMenu(this.id);
+
+  /// 固定栏目：不可隐藏、不可排序，始终追加在底栏末尾。
+  bool get isPinned => this == HomeMenu.settings;
 
   static HomeMenu? fromId(String id) {
     return HomeMenu.values.firstWhereOrNull((e) => e.id == id);

@@ -24,6 +24,8 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/content_fir
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/volume_control.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/control_hover_region.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/playback_buffering_indicator.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/playback_starting_cover.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/bottom_control_surface.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/iptv_schedule_dialog.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
@@ -249,6 +251,12 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     ),
                   );
                 }),
+                // 缓冲/起播等待时的中心转圈。放在手势层之下，点屏幕仍然
+                // 能叫出控制栏；放在弹幕之上，卡住时这圈是最需要被看见的。
+                if (!controller.audioOnlyState.value) const PlaybackBufferingIndicator(),
+                // 起播遮挡：播放器开流后必然先欠载一次再恢复，那几秒不要
+                // 让用户看到"播一下冻住"，用封面 + 转圈盖到真正播稳为止。
+                if (!controller.audioOnlyState.value) PlaybackStartingCover(room: controller.room),
                 GestureDetector(
                   // Opaque on purpose: this detector is what reveals and hides
                   // the bars, and its only child is the shared gesture layer,
@@ -279,9 +287,12 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     }
                     // Touch: a second tap hides visible controls (upstream #886),
                     // as in other video apps. Desktop clicks keep revealing them.
+                    //
+                    // 刚亮起的一小段时间内不算「第二次点击」：进直播间时控制栏
+                    // 本来就自动亮着，用户点屏幕是想操作，不该被当成收回。
                     if (PlatformUtils.isMobile &&
-                        controller.showController.value &&
-                        GlobalPlayerService.instance.player.isPlayingNow) {
+                        controller.canTapToHideController &&
+                        GlobalPlayerService.instance.player.isTransportPlaying) {
                       controller.toggleController();
                       return;
                     }
@@ -290,7 +301,7 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     // tap on a paused surface keeps the historical resume
                     // behavior as well.
                     controller.enableController();
-                    if (!GlobalPlayerService.instance.player.isPlayingNow) {
+                    if (!GlobalPlayerService.instance.player.isTransportPlaying) {
                       GlobalPlayerService.instance.player.togglePlayPause();
                     }
                   },
@@ -1632,10 +1643,12 @@ class PlayPauseButton extends StatelessWidget {
     final playerManager = GlobalPlayerService.instance.player;
 
     return StreamBuilder<bool>(
-      stream: playerManager.onPlaying.distinct(),
-      initialData: playerManager.isPlayingNow,
+      // 缓冲中仍按"在播放"显示：此时画面暂时卡住，但流没有被暂停，
+      // 按钮显示成"播放"会诱导用户真的把流停掉。
+      stream: playerManager.onTransportPlaying.distinct(),
+      initialData: playerManager.isTransportPlaying,
       builder: (context, snapshot) {
-        final isPlaying = snapshot.data ?? playerManager.isPlayingNow;
+        final isPlaying = snapshot.data ?? playerManager.isTransportPlaying;
         return IconButton(
           key: const ValueKey('player-play-pause-action'),
           tooltip: i18n(isPlaying ? 'multiview_pause' : 'multiview_play'),

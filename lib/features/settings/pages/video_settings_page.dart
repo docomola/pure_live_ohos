@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/player/kernel/player_consts.dart';
 import 'package:pure_live/core/player/presentation/windows_pip_driver.dart';
 import 'package:pure_live/core/player/core/live_audio_service.dart';
@@ -62,6 +63,8 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
 
   TargetPlatform get _platform => widget.platformOverride ?? defaultTargetPlatform;
   bool get _isAndroid => _platform == TargetPlatform.android;
+  /// 鸿蒙由长时任务 + AVSession 承担后台播放，能力对齐 Android，因此同样放出开关。
+  bool get _isOhos => PlatformUtils.isOhos;
   bool get _isWindows => _platform == TargetPlatform.windows;
   bool get _isMobile => _platform == TargetPlatform.android || _platform == TargetPlatform.iOS;
   bool get _isDesktop => !_isMobile;
@@ -169,7 +172,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Get.to(() => const AudienceMetricSettingsPage()),
             ),
-            if (_isAndroid)
+            if (_isAndroid || _isOhos)
               context.buildSwitchTile(
                 icon: Remix.music_2_line,
                 title: i18n("enable_background_play"),

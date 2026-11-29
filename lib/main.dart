@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/app/router/app_pages.dart';
 import 'package:pure_live/core/platform/file_utils.dart';
+import 'package:pure_live/core/platform/launch_overlay.dart';
+import 'package:pure_live/core/platform/system_back_bridge.dart';
+import 'package:pure_live/core/perf/frame_stats.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:pure_live/app/bootstrap/initialized.dart';
 import 'package:material_ui/material_ui.dart' as material;
@@ -36,6 +39,12 @@ void main(List<String> args) async {
 
   await AppInitializer().initialize(args);
 
+  // 鸿蒙返回键：原生转过来，由播放页展示态 / 路由栈决定语义。
+  SystemBackBridge.attach();
+
+  // 帧耗时采样（默认关闭，见 lib/core/perf/frame_stats.dart）。
+  FrameStats.start();
+
   runApp(
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('zh')],
@@ -45,6 +54,32 @@ void main(List<String> args) async {
       child: MyApp(),
     ),
   );
+
+  _dismissLaunchOverlay();
+}
+
+/// 撤掉鸿蒙原生启动层（app 图标 + 「Pure Live」）。
+///
+/// 时机只有一个正确答案：**第一帧真的画完之后**。原生层盖住的是 Flutter 引擎
+/// 出首帧之前的白底，早一帧撤掉就把白屏露出来了。首帧之后再留一小段，让入场
+/// 动画播完；用户关掉「启动动画」时不额外停留，首帧就撤。
+///
+/// 非鸿蒙平台没有这一层，[LaunchOverlay.isSupported] 为 false 直接返回。
+void _dismissLaunchOverlay() {
+  if (!LaunchOverlay.isSupported) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Duration hold = const Duration(milliseconds: 520);
+    try {
+      if (!SettingsService.to.app.showSplashPage.v) hold = Duration.zero;
+    } catch (error) {
+      debugPrint('Launch overlay: setting unavailable -> $error');
+    }
+    if (hold == Duration.zero) {
+      unawaited(LaunchOverlay.dismiss());
+    } else {
+      unawaited(Future<void>.delayed(hold, LaunchOverlay.dismiss));
+    }
+  });
 }
 
 class MyApp extends StatefulWidget {
@@ -189,7 +224,6 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
       builder: (lightDynamic, darkDynamic) {
         return Obx(() {
           final themeColor = SettingsService.to.theme.themeColor;
-          final showSplashPage = SettingsService.to.app.showSplashPage.v;
           final currentFactor = SettingsService.to.font.textScaleFactor.v;
 
           ThemeData lightTheme;
@@ -266,7 +300,9 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
               // from flutter/material.dart and must be registered alongside it.
               material.GlobalMaterialLocalizations.delegate,
             ],
-            initialRoute: showSplashPage ? RoutePath.kSplash : RoutePath.kInitial,
+            // 冷启动直接进 Home：启动动画由鸿蒙原生启动层承担，Flutter 侧不再
+            // 有 splash 路由（见 main() 里的 _dismissLaunchOverlay）。
+            initialRoute: RoutePath.kInitial,
             defaultTransition: Transition.native,
             routingCallback: (routing) {
               if (routing != null) {

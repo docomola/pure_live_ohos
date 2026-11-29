@@ -2,10 +2,16 @@
 import common from '@ohos.app.ability.common';
 import { FlutterPage } from '@ohos/flutter_ohos'
 import { GlassNavBar } from '../components/GlassNavBar';
+import { LaunchOverlay } from '../components/LaunchOverlay';
 import { GlassNavBridge, GlassNavItem } from '../common/GlassNavBridge';
+import { LaunchOverlayBridge } from '../common/LaunchOverlayBridge';
+import { SystemBackBridge } from '../common/SystemBackBridge';
 
 let storage = LocalStorage.getShared()
-const EVENT_BACK_PRESS = 'EVENT_BACK_PRESS'
+/** 兜底：Flutter 引擎异常时不要把界面永久盖住。 */
+const LAUNCH_TIMEOUT_MS: number = 8000
+/** 淡出时长，与 `animateTo` 里的数字必须一致，卸载要等它播完。 */
+const LAUNCH_FADE_MS: number = 260
 
 @Entry(storage)
 @Component
@@ -16,6 +22,53 @@ struct Index {
   @StorageLink('glassNavItems') navItems: GlassNavItem[] = [];
   @StorageLink('glassNavSelected') navSelected: number = 0;
   @StorageLink('glassNavVisible') navVisible: boolean = false;
+
+  /** 启动覆盖层：是否挂载 / 淡出透明度。 */
+  @State launchMounted: boolean = true;
+  @State launchOpacity: number = 1;
+  private launchTimerId: number = -1;
+
+  aboutToAppear(): void {
+    console.info('[PureLiveIndex] aboutToAppear')
+    LaunchOverlayBridge.getInstance().onDismiss = (): void => {
+      this.hideLaunch();
+    };
+    this.launchTimerId = setTimeout((): void => {
+      this.hideLaunch();
+    }, LAUNCH_TIMEOUT_MS);
+  }
+
+  aboutToDisappear(): void {
+    console.info('[PureLiveIndex] aboutToDisappear')
+    LaunchOverlayBridge.getInstance().onDismiss = null;
+    if (this.launchTimerId >= 0) {
+      clearTimeout(this.launchTimerId);
+      this.launchTimerId = -1;
+    }
+  }
+
+  /**
+   * 撤掉启动层。先播淡出再卸载：直接置 false 会硬切一帧，
+   * 覆盖层和 Flutter 首帧画面会同时露出来。
+   */
+  private hideLaunch(): void {
+    if (!this.launchMounted || this.launchOpacity < 1) {
+      return;
+    }
+    if (this.launchTimerId >= 0) {
+      clearTimeout(this.launchTimerId);
+      this.launchTimerId = -1;
+    }
+    animateTo({
+      duration: LAUNCH_FADE_MS,
+      curve: Curve.EaseOut,
+      onFinish: (): void => {
+        this.launchMounted = false;
+      }
+    }, (): void => {
+      this.launchOpacity = 0;
+    });
+  }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
@@ -39,13 +92,22 @@ struct Index {
           }
         })
       }
+
+      // 启动层压在最上面：白底是 Flutter 画的，必须连底栏一起盖住。
+      if (this.launchMounted) {
+        LaunchOverlay({ layerOpacity: this.launchOpacity })
+      }
     }
     .width('100%')
     .height('100%')
   }
 
+  /**
+   * 返回键交给 Flutter 决定（先退全屏/小窗 → 再退弹窗 → 最后 pop 或退出应用）。
+   * 返回 true 表示事件已被消费，系统不要再自己弹页面。
+   */
   onBackPress(): boolean {
-    this.context.eventHub.emit(EVENT_BACK_PRESS)
-    return true
+    console.info('[PureLiveIndex] onBackPress')
+    return SystemBackBridge.getInstance().emit()
   }
 }

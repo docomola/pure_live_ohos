@@ -60,12 +60,21 @@ class RoomCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final String? deleteTooltip;
   final RoomCardViewport? settingsViewport;
-  Widget _buildCover(BuildContext context, bool isDark) {
+  Widget _buildCover(BuildContext context, bool isDark, double availableWidth) {
     final coverUrl = normalizeNetworkImageUrl(room.cover);
 
     if (coverUrl.isEmpty) {
       return _coverFallback(context, isDark);
     }
+
+    // 封面宽度直接沿用 build() 里那一层 LayoutBuilder 已经量到的卡片宽度，
+    // 不再在封面内部再套一层 LayoutBuilder：每张卡片两个布局边界，滚动时新建
+    // 的行要多走一轮「布局 -> 再 build」，是甩动中最容易堆积的那部分开销。
+    // 宽度不可知时退回屏宽一半，与原来的兜底一致。
+    final double logicalWidth = availableWidth.isFinite
+        ? availableWidth
+        : MediaQuery.sizeOf(context).width / 2;
+    final int cacheWidth = (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(240, 720).toInt();
 
     // Keep a stable image element and an encoded disk entry. The previous
     // global epoch rebuilt every visible Image.network at once, discarded the
@@ -74,29 +83,20 @@ class RoomCard extends StatelessWidget {
     // and CPU spikes during refresh and tab switching.
     return Obx(() {
       final epoch = SettingsService.to.cache.imageCacheEpoch.value;
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final logicalWidth = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : MediaQuery.sizeOf(context).width / 2;
-          final cacheWidth = (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(240, 720).toInt();
-
-          return CachedNetworkImage(
-            imageUrl: coverUrl,
-            cacheKey: epoch == 0 ? coverUrl : '$coverUrl#$epoch',
-            httpHeaders: networkImageHeaders(coverUrl),
-            cacheManager: AppImageCacheManager.instance,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.low,
-            memCacheWidth: cacheWidth,
-            // maxWidthDiskCache: 720,
-            fadeInDuration: Duration.zero,
-            fadeOutDuration: Duration.zero,
-            useOldImageOnUrlChange: true,
-            placeholder: (context, _) => _coverPlaceholder(context, isDark),
-            errorWidget: (context, _, _) => _coverFallback(context, isDark),
-          );
-        },
+      return CachedNetworkImage(
+        imageUrl: coverUrl,
+        cacheKey: epoch == 0 ? coverUrl : '$coverUrl#$epoch',
+        httpHeaders: networkImageHeaders(coverUrl),
+        cacheManager: AppImageCacheManager.instance,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.low,
+        memCacheWidth: cacheWidth,
+        // maxWidthDiskCache: 720,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
+        placeholder: (context, _) => _coverPlaceholder(context, isDark),
+        errorWidget: (context, _, _) => _coverFallback(context, isDark),
       );
     });
   }
@@ -1099,7 +1099,7 @@ class RoomCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(radius),
                                 child: ColoredBox(
                                   color: isDark ? Colors.grey[850]! : Colors.grey.shade100,
-                                  child: _buildCover(context, isDark),
+                                  child: _buildCover(context, isDark, constraints.maxWidth),
                                 ),
                               ),
                             ),

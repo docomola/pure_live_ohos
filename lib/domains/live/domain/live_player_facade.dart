@@ -13,6 +13,8 @@ import 'package:pure_live/core/stream/hls_source_query_policy.dart';
 import 'package:pure_live/core/player/core/audio_only_mode_policy.dart';
 import 'package:pure_live/core/player/core/dummy_video_policy.dart';
 import 'package:pure_live/core/player/core/playback_source.dart';
+import 'package:pure_live/core/player/core/live_audio_service.dart';
+import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/models/live_play_quality.dart';
 import 'package:pure_live/shared/platforms/live_site.dart' show LiveStreamFacts;
 import 'package:pure_live/domains/live/domain/playback_source_interceptor.dart';
@@ -72,6 +74,7 @@ final class LivePlayerFacade {
 
   final _stateSubject = StreamController<PlayerCoreState>.broadcast();
   final _playingSubject = StreamController<bool>.broadcast();
+  final _transportSubject = StreamController<bool>.broadcast();
   final _errorSubject = StreamController<PlayerException>.broadcast();
   final _commitSubject = StreamController<FacadeStreamCommit?>.broadcast();
 
@@ -100,6 +103,7 @@ final class LivePlayerFacade {
   bool get hasPlaybackSource => commit != null;
   bool get isPlayingNow => _playingSubject.hasListener && _lastPlaying;
   bool _lastPlaying = false;
+  bool _lastTransportPlaying = false;
   int get currentLineIndex => commit?.currentLineIndex ?? 0;
   int get lineCount => _lastLines.length;
   List<String> get playUrls => _lastLines;
@@ -109,6 +113,21 @@ final class LivePlayerFacade {
 
   Stream<PlayerCoreState> get onStateChanged => _stateSubject.stream;
   Stream<bool> get onPlaying => _playingSubject.stream;
+
+  /// 传输控件（播放/暂停键）看到的状态。
+  ///
+  /// 缓冲中的直播会话并没有"被暂停"：它还在播，只是暂时没有数据。如果按
+  /// [isPlayingNow] 显示，画面一卡按钮就变成"播放"，用户点一下反而真的把
+  /// 流停了。这里把 buffering 并入"正在播放"。
+  bool get isTransportPlaying => _lastPlaying || _lastLoading;
+  Stream<bool> get onTransportPlaying => _transportSubject.stream;
+
+  /// 是否正处于「要播但没数据」的缓冲态。
+  ///
+  /// 直播卡住时画面只是定格，控制栏又不会自己出现，用户看到的就是"播了
+  /// 一下停了"——没有这个信号，界面无法把定格解释成"正在缓冲"。
+  bool get isBuffering => _lastLoading;
+  Stream<bool> get onBuffering => _loadingSubject.stream;
   Stream<PlayerException> get onError => _errorSubject.stream;
   Stream<PlayerFailure> get onKernelError => _controller.onError;
   Stream<FacadeStreamCommit?> get onCommitChanged => _commitSubject.stream;
@@ -121,7 +140,13 @@ final class LivePlayerFacade {
       final playing = state.playback == PlayerPlaybackState.playing;
       if (playing != _lastPlaying) {
         _lastPlaying = playing;
+        plTrace('[play] playing=$playing playback=${state.playback} lifecycle=${state.lifecycle} audio=${state.audioEnabled} video=${state.videoEnabled} room=${_room?.roomId}');
         _playingSubject.add(playing);
+      }
+      final transportPlaying = playing || _lastLoading;
+      if (transportPlaying != _lastTransportPlaying) {
+        _lastTransportPlaying = transportPlaying;
+        _transportSubject.add(transportPlaying);
       }
     });
     _errorSub = _controller.onError.listen((failure) {
@@ -170,6 +195,9 @@ final class LivePlayerFacade {
     // post-open setVolume let one 100% frame of audio through first.
     OpenVolume.pending = _openVolumeFor(liveroom);
     AvPlayerChannel.instance.log('facade.play: url=$sourceUrl lines=${urls.length} backend=${backendIdOfEngine(preferredEngine)}');
+    // 会话必须建在 open 之前，否则系统会在开播后重新评估音频焦点，把
+    // AVPlayer 打断成 paused（听众听到的就是"播一下停几秒又播"）。
+    if (liveroom != null) await _prepareNowPlaying(liveroom);
     await _controller.play(
       LiveSourceRequest(
         sources: await _intercept(
@@ -207,6 +235,7 @@ final class LivePlayerFacade {
       streamFacts: streamFacts,
     );
     if (liveroom != null) await setVolume(_openVolumeFor(liveroom));
+    if (liveroom != null) unawaited(_markNowPlaying());
   }
 
   Future<void> playOwned(
@@ -225,6 +254,7 @@ final class LivePlayerFacade {
     _lastHeaders = const {};
     _lastLines = const [];
     OpenVolume.pending = _openVolumeFor(liveroom);
+    await _prepareNowPlaying(liveroom);
     await _controller.play(
       LiveSourceRequest(sources: await _intercept([ownedPlanSource(source, liveroom)])),
       preferredBackend: backendIdOfEngine(preferredEngine),
@@ -238,6 +268,33 @@ final class LivePlayerFacade {
       source: source,
     );
     await setVolume(_openVolumeFor(liveroom));
+    unawaited(_markNowPlaying());
+  }
+
+  /// 把当前直播间写进系统媒体会话（鸿蒙 AVSession）。
+  ///
+  /// 锁屏卡片 / 播控中心 / 状态栏播放胶囊都只认 AVSession 里的
+  /// 标题、主播与播放状态；缺了它们系统只知道"有个应用在放音频"，
+  /// 会长时任务通知但不会出现播放胶囊。
+  Future<void> _prepareNowPlaying(LiveRoom liveroom) async {
+    try {
+      await LiveAudioService.prepare(
+        liveroom.roomId ?? '',
+        liveSourceTitle(liveroom),
+        liveroom.nick ?? '',
+        liveroom.cover,
+      );
+    } catch (_) {
+      // 元数据只是锦上添花，失败不能影响播放本身。
+    }
+  }
+
+  Future<void> _markNowPlaying() async {
+    try {
+      await LiveAudioService.markPlaying();
+    } catch (_) {
+      // 同上。
+    }
   }
 
   void _publishCommit(
@@ -285,8 +342,15 @@ final class LivePlayerFacade {
   Future<void> switchLine(int index) => _controller.switchLine(index);
   Future<void> retry() => _controller.retry();
   Future<void> togglePlayPause() => _controller.togglePlayPause();
-  Future<void> pause() => _controller.pause();
-  Future<void> resume() => _controller.resume();
+  Future<void> pause() {
+    plTrace('[play] pause() requested room=${_room?.roomId}');
+    return _controller.pause();
+  }
+
+  Future<void> resume() {
+    plTrace('[play] resume() requested room=${_room?.roomId}');
+    return _controller.resume();
+  }
   Future<void> setVolume(double volume) => _controller.setVolume(volume.clamp(0.0, 1.0));
 
   /// 系统音量滑杆平台(Android/iOS)上,房间内滑杆控制的是系统音量;
@@ -767,6 +831,7 @@ final class LivePlayerFacade {
     await _controller.dispose();
     await _stateSubject.close();
     await _playingSubject.close();
+    await _transportSubject.close();
     await _errorSubject.close();
     await _commitSubject.close();
     await _loadingSubject.close();

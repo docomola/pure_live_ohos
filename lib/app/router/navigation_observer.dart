@@ -7,6 +7,7 @@ import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 import 'package:pure_live/core/player/kernel/floating_handle_keeper.dart';
 import 'package:pure_live/core/player/kernel/player_kernel_service.dart';
+import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/player/presentation/fullscreen_window.dart' show WindowService;
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_video.dart' show shouldFloatAfterLivePlayExit;
@@ -27,12 +28,16 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   };
 
   static void _setImmersiveRoute(bool immersive) {
-    if (homeCovered.value != immersive) homeCovered.value = immersive;
+    if (homeCovered.value != immersive) {
+      plTrace('[nav] immersive=$immersive');
+      homeCovered.value = immersive;
+    }
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
+    plTrace('[nav] push ${route.settings.name} (prev=${previousRoute?.settings.name})');
     if (_immersiveRoutes.contains(route.settings.name)) _setImmersiveRoute(true);
     switch (route.settings.name) {
       case RoutePath.kLivePlay:
@@ -51,6 +56,7 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
+    plTrace('[nav] pop ${route.settings.name} (prev=${previousRoute?.settings.name})');
     if (_immersiveRoutes.contains(route.settings.name)) _setImmersiveRoute(false);
     switch (route.settings.name) {
       case RoutePath.kLivePlay:

@@ -71,7 +71,8 @@ class NavigationSettingsPage extends StatelessWidget {
                   currentOrder.removeAt(oldVisibleIndex);
                   final insertIndex = newIndex.clamp(0, currentOrder.length);
                   currentOrder.insert(insertIndex, movedId);
-                  SettingsService.to.app.savedMenuIds.v = currentOrder;
+                  // 归一化会把固定栏目（设置）重新钉回末位。
+                  SettingsService.to.app.savedMenuIds.v = AppSettingsController.normalizeMenuIds(currentOrder);
                 },
                 itemBuilder: (context, index) {
                   final menu = sortedMenus[index];
@@ -96,6 +97,11 @@ class NavigationSettingsPage extends StatelessWidget {
                       titleText = i18n("record_center");
                       menuIcon = Remix.download_2_fill;
                       break;
+                    // 固定栏目，不参与本页的显隐与排序，仅为穷举分支保留。
+                    case HomeMenu.settings:
+                      titleText = i18n("settings_title");
+                      menuIcon = Remix.settings_5_fill;
+                      break;
                   }
 
                   Widget buildControls() => Row(
@@ -110,7 +116,9 @@ class NavigationSettingsPage extends StatelessWidget {
                           final savedMenus = AppSettingsController.normalizeMenuIds(
                             SettingsService.to.app.savedMenuIds.v,
                           );
-                          if (!value && savedMenus.length <= 1) {
+                          // 设置是固定栏目，不参与计数：至少要留一个可切换的页签。
+                          final realCount = savedMenus.where((id) => id != HomeMenu.settings.id).length;
+                          if (!value && realCount <= 1) {
                             ToastUtil.show(i18n("at_least_one_menu_required"));
                             return;
                           }
@@ -185,12 +193,25 @@ class NavigationSettingsPage extends StatelessWidget {
           Icon(Remix.information_line, size: 18, color: theme.colorScheme.primary.withValues(alpha: 0.8)),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              i18n('drag_menu_to_sort_tip'),
-              style: AppTextStyles.t13.copyWith(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                height: 1.4,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  i18n('drag_menu_to_sort_tip'),
+                  style: AppTextStyles.t13.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  i18n('settings_tab_pinned_tip'),
+                  style: AppTextStyles.t12.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

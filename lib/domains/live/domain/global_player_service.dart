@@ -6,6 +6,7 @@ import 'package:pure_live/core/player/core/live_audio_service.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 import 'package:pure_live/domains/live/domain/playback_source_interceptor.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
+import 'package:pure_live/core/platform/playback_session_bridge.dart';
 
 class GlobalPlayerService {
   GlobalPlayerService._();
@@ -55,6 +56,25 @@ class GlobalPlayerService {
       commitAudioOnlyPowerSaving: () => playerManager.setAudioOnly(true),
       prepareAudioOnlyVideoRestore: () => playerManager.setAudioOnly(false),
     )..start();
+    // 系统播控（锁屏卡片 / 播控中心）按下的按键回到这里执行，并把状态写回 AVSession。
+    PlaybackSessionBridge.bindCommandHandler((String command) async {
+      switch (command) {
+        case 'play':
+          await playerManager.resume();
+          await PlaybackSessionBridge.updateState(playing: true, positionMs: 0);
+          break;
+        case 'pause':
+          await playerManager.pause();
+          await PlaybackSessionBridge.updateState(playing: false, positionMs: 0);
+          break;
+        case 'stop':
+          await playerManager.pause();
+          await PlaybackSessionBridge.updateState(playing: false, positionMs: 0);
+          break;
+        default:
+          break;
+      }
+    });
     _initialized = true;
     log("GlobalPlayerService: kernel facade ready.", name: "GlobalPlayerService");
   }

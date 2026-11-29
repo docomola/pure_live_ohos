@@ -1,62 +1,47 @@
 import 'dart:io';
 
-import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/windows_multi_instance_launcher.dart';
 
+/// 左上角菜单按钮。
+///
+/// 「设置 / 关于 / 历史记录 / 备份与恢复」已全部收进底栏末位的「设置」页签，
+/// 这里不再重复放置，只保留桌面端独有的「新窗口播放」。没有可展示的菜单项时
+/// 整个按钮不渲染（返回空盒子），页面标题会自然左移。
 class MenuButton extends StatelessWidget {
   const MenuButton({super.key});
 
-  final menuRoutes = const [RoutePath.kSettings, RoutePath.kAbout, RoutePath.kHistory, RoutePath.kBackup];
+  /// 是否有可展示的菜单项。鸿蒙 / 安卓端四项入口都并入了底栏的「设置」页签，
+  /// 这里只剩桌面端的「新窗口播放」；宿主页面用它决定要不要留出 leading 位置。
+  static bool get hasItems => Platform.isWindows && SettingsService.to.app.enableNewWindowPlay.v;
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton(
-      tooltip: i18n('menu'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      offset: const Offset(12, 0),
-      position: PopupMenuPosition.under,
-      child: const SizedBox.square(dimension: kMinInteractiveDimension, child: Icon(Icons.menu_rounded)),
-      onSelected: (int index) async {
-        if (index == 4) {
+    if (!hasItems) return const SizedBox.shrink();
+    return Obx(() {
+      if (!SettingsService.to.app.enableNewWindowPlay.v) return const SizedBox.shrink();
+      return PopupMenuButton<int>(
+        tooltip: i18n('menu'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        offset: const Offset(12, 0),
+        position: PopupMenuPosition.under,
+        child: const SizedBox.square(dimension: kMinInteractiveDimension, child: Icon(Icons.menu_rounded)),
+        onSelected: (_) async {
           try {
             await WindowsMultiInstanceLauncher.launch();
           } catch (_) {
             ToastUtil.show(i18n('open_new_window_failed'));
           }
-          return;
-        }
-        Get.toNamed(menuRoutes[index]);
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: MenuListTile(leading: const Icon(Remix.settings_5_line), text: i18n('settings_title')),
-        ),
-        PopupMenuItem(
-          value: 1,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: MenuListTile(leading: const Icon(Remix.information_line), text: i18n('about')),
-        ),
-        PopupMenuItem(
-          value: 2,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: MenuListTile(leading: const Icon(Remix.history_line), text: i18n('history')),
-        ),
-        PopupMenuItem(
-          value: 3,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: MenuListTile(leading: const Icon(Remix.cloud_line), text: i18n('backup_recover')),
-        ),
-        if (Platform.isWindows && SettingsService.to.app.enableNewWindowPlay.v)
+        },
+        itemBuilder: (context) => [
           PopupMenuItem(
-            value: 4,
+            value: 0,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: MenuListTile(leading: const Icon(Icons.add_to_photos_outlined), text: i18n('open_new_window')),
           ),
-      ],
-    );
+        ],
+      );
+    });
   }
 }
 

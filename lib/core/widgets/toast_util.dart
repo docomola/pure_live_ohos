@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:flutter/widgets.dart' show Alignment;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class ToastUtil {
@@ -8,7 +9,9 @@ class ToastUtil {
 
   static String? _lastMsg;
 
-  static void show(String? msg) {
+  /// [alignment] 默认在底部，会被鸿蒙的悬浮胶囊底栏压住；
+  /// 需要保证可见的提示（如「正在检查更新」）传 topCenter。
+  static void show(String? msg, {Alignment? alignment}) {
     if (msg == null || msg.isEmpty) return;
     final now = DateTime.now();
     if (msg == _lastMsg &&
@@ -20,7 +23,7 @@ class ToastUtil {
     _lastMsg = msg;
     try {
       unawaited(
-        SmartDialog.showToast(msg).catchError((Object error, StackTrace stackTrace) {
+        SmartDialog.showToast(msg, alignment: alignment).catchError((Object error, StackTrace stackTrace) {
           developer.log('Toast skipped because no dialog host is active', error: error, stackTrace: stackTrace);
         }),
       );

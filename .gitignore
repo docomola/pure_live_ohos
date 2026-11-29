@@ -77,3 +77,10 @@ vendor/media_core_avplayer/ohos/local.properties
 
 # 本地发行包暂存（上传 Release 用，不入库）
 /dist/
+
+# 发布签名材料（凭据，不入库）
+/signing/
+
+# 本地构建脚本产生的日志（build_hap.cmd verbose）
+build_verbose.log
+build_community.log

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:pure_live/core/platform/external_url.dart';
 import 'package:pure_live/core/logging/app_log.dart';
 import 'package:pure_live/core/platform/file_utils.dart';
 import 'package:pure_live/features/backup/scan_page.dart';
@@ -67,12 +67,8 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _openLogBrowser(Uri uri) async {
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) ToastUtil.show(i18n('open_log_browser_failed'));
-    } catch (_) {
-      if (mounted) ToastUtil.show(i18n('open_log_browser_failed'));
-    }
+    final opened = await ExternalUrl.open(uri.toString());
+    if (!opened && mounted) ToastUtil.show(i18n('open_log_browser_failed'));
   }
 
   @override

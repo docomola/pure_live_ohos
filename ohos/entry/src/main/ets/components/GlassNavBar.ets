@@ -87,7 +87,19 @@ export struct GlassNavBar {
     if (key === 'record') {
       return selected ? $r('sys.symbol.download_fill') : $r('sys.symbol.download');
     }
+    if (key === 'settings') {
+      return selected ? $r('sys.symbol.gearshape_fill') : $r('sys.symbol.gearshape');
+    }
     return $r('sys.symbol.dot_grid_2x2');
+  }
+
+  /**
+   * 胶囊宽度。官方 4 项按 328vp 均分，本项目收窄到 252vp（每项 63vp）；
+   * 加上固定的「设置」变成 5 项后等比放宽到 300vp，单项仍是 60vp，
+   * 图标与两字标签都放得下，不会挤成一条。
+   */
+  private barWidth(): number {
+    return this.items.length >= 5 ? 300 : BAR_WIDTH;
   }
 
   /**
@@ -149,7 +161,7 @@ export struct GlassNavBar {
     .barPosition(BarPosition.End)
     .vertical(false)
     // 收紧胶囊：官方默认把四个栏目按 328vp 均分，留白太大。
-    .barWidth(BAR_WIDTH)
+    .barWidth(this.barWidth())
     // 空内容区不需要横滑，关掉后也不会跟 Flutter 的列表手势抢事件。
     .scrollable(false)
     // 官方前置条件：不开就没有背后模糊与叠加，材质完全不出现。

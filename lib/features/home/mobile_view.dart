@@ -31,11 +31,20 @@ class _HomeMobileViewState extends State<HomeMobileView> {
 
   bool _visible = true;
 
+  /// 是否已经把「当前应有的显隐」推给过原生。
+  ///
+  /// 只在值变化时下推是不够的：首页壳被重建（横竖屏切换、页面被系统重新创建）
+  /// 后，`_visible` 回到默认 true，而原生侧可能还停在隐藏状态；这时值没变化，
+  /// 就再也不会推 true，底栏会一直消失到下一次进出直播间。首帧无条件推一次。
+  bool _synced = false;
+
   @override
   void initState() {
     super.initState();
     if (GlassNavBar.isSupported) {
       GlassNavBar.onSelected = _onNativeSelected;
+      // 原生侧的栏目清单是上一条 payload 的去重缓存，壳重建后必须重推。
+      GlassNavBar.resetCache();
       LiveRouteObserver.homeCovered.addListener(_syncVisibility);
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncVisibility());
     }
@@ -54,8 +63,9 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   void _syncVisibility() {
     if (!mounted || !GlassNavBar.isSupported) return;
     final bool visible = !LiveRouteObserver.homeCovered.value;
-    if (visible == _visible) return;
+    if (visible == _visible && _synced) return;
     _visible = visible;
+    _synced = true;
     GlassNavBar.setVisible(visible);
   }
 
@@ -74,6 +84,8 @@ class _HomeMobileViewState extends State<HomeMobileView> {
         return i18n('areas_title');
       case HomeMenu.record:
         return i18n('record_center');
+      case HomeMenu.settings:
+        return i18n('settings_title');
     }
   }
 
@@ -119,6 +131,15 @@ class _HomeMobileViewState extends State<HomeMobileView> {
                 NavigationDestination(
                   icon: const Icon(Remix.download_2_line),
                   selectedIcon: const Icon(Remix.download_2_fill),
+                  label: _labelOf(menu),
+                ),
+              );
+              break;
+            case HomeMenu.settings:
+              destinations.add(
+                NavigationDestination(
+                  icon: const Icon(Remix.settings_5_line),
+                  selectedIcon: const Icon(Remix.settings_5_fill),
                   label: _labelOf(menu),
                 ),
               );

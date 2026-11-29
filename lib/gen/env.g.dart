@@ -14,9 +14,9 @@ class AppConfig {
 }
 
 class AppConfigData {
-  final String pureliveUpdateOwner = 'liuchuancong';
+  final String pureliveUpdateOwner = 'docomola';
 
-  final String pureliveUpdateRepository = 'pure_live';
+  final String pureliveUpdateRepository = 'pure_live_ohos';
 
   final String pureliveNativeOwner = 'wzgrx';
 

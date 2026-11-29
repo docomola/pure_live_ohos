@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:pure_live/core/index.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:pure_live/core/platform/external_url.dart';
+import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
+import 'package:pure_live/core/release/update_check_ui.dart';
 import 'package:remixicon/remixicon.dart'; // 🌟 Imported Remix Icons pack
 
 class AboutPage extends StatefulWidget {
@@ -23,7 +25,13 @@ class _AboutPageState extends State<AboutPage> {
       appBar: AppBar(),
       body: ListView(
         physics: const PureLiveScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        // 悬浮底栏浮在画面之上，不预留这段内容会被胶囊压住（项目声明那一块）。
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          12 + (GlassNavBar.isSupported ? GlassNavBar.contentInset : 0),
+        ),
         children: <Widget>[
           Center(
             child: Column(
@@ -84,7 +92,7 @@ class _AboutPageState extends State<AboutPage> {
           context.buildModernCard([
             context.buildTile(
               icon: Remix.download_cloud_2_line,
-              title: i18n("online_update"),
+              title: i18n("check_update"),
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -97,7 +105,7 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               ),
               stackTrailingOnNarrow: true,
-              onTap: () => Get.toNamed(RoutePath.kVersionPage),
+              onTap: () => unawaited(checkForUpdateAndPrompt(context)),
             ),
             context.buildTile(
               icon: Remix.history_line,
@@ -116,7 +124,10 @@ class _AboutPageState extends State<AboutPage> {
               title: i18n("project_page"),
               subtitle: VersionUtil.projectUrl,
               isLong: true,
-              onTap: () => unawaited(_openProject()),
+              onTap: () {
+                debugPrint('[about] project tile tapped url=$VersionUtil.projectUrl');
+                unawaited(_openProject());
+              },
             ),
             context.buildTile(
               icon: Remix.error_warning_line,
@@ -135,10 +146,13 @@ class _AboutPageState extends State<AboutPage> {
     if (_openingProject) return;
     _openingProject = true;
     try {
-      final opened = await launchUrl(Uri.parse(VersionUtil.projectUrl), mode: LaunchMode.externalApplication);
+      // 通道异常时不能无限挂起，否则 _openingProject 永远为 true，按钮从此失效。
+      final bool opened = await ExternalUrl.open(
+        VersionUtil.projectUrl,
+      ).timeout(const Duration(seconds: 8), onTimeout: () => false);
       if (!opened) ToastUtil.show(i18n('external_browser_not_opened'));
-    } catch (_) {
-      ToastUtil.show(i18n('external_browser_not_opened'));
+    } catch (e) {
+      debugPrint('[about] open project failed: $e');      ToastUtil.show(i18n('external_browser_not_opened'));
     } finally {
       _openingProject = false;
     }

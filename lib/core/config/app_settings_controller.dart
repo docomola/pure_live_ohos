@@ -80,7 +80,9 @@ class AppSettingsController extends GetxController {
     if (!listEquals(savedMenuIds.v, normalizedMenus)) savedMenuIds.v = normalizedMenus;
     if (menuOrderMigration.v < 1) {
       const legacyDefaultOrder = ['favorites', 'popular', 'areas', 'record'];
-      if (listEquals(savedMenuIds.v, legacyDefaultOrder)) {
+      // 上面已经归一化过，末尾会带上固定的 settings，比较时先排除它。
+      final orderedIds = savedMenuIds.v.where((id) => id != HomeMenu.settings.id).toList();
+      if (listEquals(orderedIds, legacyDefaultOrder)) {
         savedMenuIds.v = HomeMenu.values.map((menu) => menu.id).toList();
       }
       menuOrderMigration.v = 1;
@@ -155,13 +157,17 @@ class AppSettingsController extends GetxController {
   }
 
   static List<String> normalizeMenuIds(Iterable<String> menuIds) {
-    final supported = HomeMenu.values.map((menu) => menu.id).toSet();
+    final supported = HomeMenu.values.where((menu) => !menu.isPinned).map((menu) => menu.id).toSet();
     final normalized = <String>[];
     for (final rawId in menuIds) {
       final id = rawId.trim().toLowerCase();
+      // 固定栏目由下面统一追加，无论历史存档里排在哪儿都不会留在原位置。
+      if (HomeMenu.fromId(id)?.isPinned ?? false) continue;
       if (supported.contains(id) && !normalized.contains(id)) normalized.add(id);
     }
-    return normalized.isEmpty ? [HomeMenu.popular.id] : normalized;
+    if (normalized.isEmpty) normalized.add(HomeMenu.popular.id);
+    normalized.add(HomeMenu.settings.id);
+    return normalized;
   }
 
   @override
@@ -174,11 +180,13 @@ class AppSettingsController extends GetxController {
   }
 
   void toggleMenuVisibility(HomeMenu menu, bool visible) {
+    // 设置是固定入口，隐藏它会让「关于 / 历史 / 备份 / 社区」全部失联。
+    if (menu.isPinned) return;
     final current = normalizeMenuIds(savedMenuIds.v);
     if (visible) {
-      if (!current.contains(menu.id)) current.add(menu.id);
+      if (!current.contains(menu.id)) current.insert(current.length - 1, menu.id);
     } else {
-      if (current.length <= 1 && current.contains(menu.id)) {
+      if (current.length <= 2 && current.contains(menu.id)) {
         return;
       }
       current.removeWhere((id) => id == menu.id);

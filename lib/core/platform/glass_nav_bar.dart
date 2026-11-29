@@ -88,6 +88,15 @@ class GlassNavBar {
     }
   }
 
+  /// 清掉「上一条已下推内容」缓存。
+  ///
+  /// 首页壳重建（例如横竖屏切换、页面被系统重新创建）后，原生侧的栏目/显隐
+  /// 可能已经不是 Dart 这边记录的那一份，而 `configure` 的去重会让完全相同的
+  /// 内容不再下推 —— 底栏就会一直留在旧状态里。壳重挂时先清缓存再推一次。
+  static void resetCache() {
+    _lastPayload = '';
+  }
+
   /// 只更新选中项（切页时用，比整包 configure 便宜）。
   static Future<void> setSelected(int selectedIndex) async {
     if (!isSupported) return;

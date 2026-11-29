@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:pure_live/core/perf/trace_log.dart';
 
 /// Identifies the exact playback intent that an application lifecycle pause
 /// belongs to. A later room/source change or an explicit user command makes
@@ -88,6 +89,7 @@ class PlaybackLifecycleCoordinator with WidgetsBindingObserver {
 
   Future<void> _applyState(AppLifecycleState state) async {
     if (_disposed) return;
+    plTrace('[life] state=$state bg=${_shouldContinueInBackground()}');
     _lastState = state;
 
     switch (state) {

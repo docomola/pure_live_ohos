@@ -2,6 +2,10 @@
 import { FlutterAbility, FlutterEngine } from '@ohos/flutter_ohos';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
 import { GlassNavBridge } from '../common/GlassNavBridge';
+import { UrlOpenBridge } from '../common/UrlOpenBridge';
+import { PlaybackSessionBridge } from '../common/PlaybackSessionBridge';
+import { LaunchOverlayBridge } from '../common/LaunchOverlayBridge';
+import { SystemBackBridge } from '../common/SystemBackBridge';
 
 export default class EntryAbility extends FlutterAbility {
   configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -10,5 +14,13 @@ export default class EntryAbility extends FlutterAbility {
     // 沉浸光感底栏的通道必须挂在同一个引擎上，才能和 Flutter 侧的
     // 'pure_live/glass_nav' 对上。
     GlassNavBridge.getInstance().attach(flutterEngine)
+    // url_launcher 没有鸿蒙实现，外链统一走自己的通道。
+    UrlOpenBridge.getInstance().attach(flutterEngine, this.context)
+    // 后台播放：长时任务 + AVSession（锁屏/播控中心）。
+    PlaybackSessionBridge.getInstance().attach(flutterEngine, this.context)
+    // 启动层：Flutter 首帧后由 Dart 侧发 dismiss，撤掉 logo + Pure Live 覆盖层。
+    LaunchOverlayBridge.getInstance().attach(flutterEngine)
+    // 返回键：Index 的 onBackPress 转发给 Dart，由播放页/路由决定语义。
+    SystemBackBridge.getInstance().attach(flutterEngine)
   }
 }

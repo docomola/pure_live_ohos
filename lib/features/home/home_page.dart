@@ -9,6 +9,7 @@ import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_page.dart';
 import 'package:pure_live/features/home/mobile_view.dart';
 import 'package:pure_live/features/home/tablet_view.dart';
+import 'package:pure_live/features/settings/settings_page.dart';
 import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_page.dart';
@@ -64,6 +65,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
     HomeMenu.popular: PopularPage(),
     HomeMenu.areas: AreasPage(),
     HomeMenu.record: RecorderPage(),
+    // 设置作为固定页签常驻底栏末位；关于 / 历史 / 备份 / 社区都在这一页里。
+    HomeMenu.settings: SettingsPage(),
   };
 
   @override
@@ -209,23 +212,15 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
     favoriteController.tabBottomIndex.value = index;
   }
 
+  /// 启动时只准备版本信息，不再自动检查更新。
+  ///
+  /// 原来每次冷启动都会请求更新源、有新版本就弹窗，这个弹窗会盖住首页
+  /// （刚进设置页时也会被挡）。现在改成只在「设置 → 检查更新」里主动触发。
   Future<void> _checkForStartupUpdate() async {
     try {
       await (widget.initializePackageInfo ?? VersionUtil.initPackageInfo)();
-      if (!mounted) return;
-      final checkForUpdate = widget.checkForUpdate ?? VersionUtil().checkUpdate;
-      final succeeded = await checkForUpdate();
-      final hasNewVersion = widget.hasNewVersion ?? VersionUtil.hasNewVersion;
-      if (!mounted || !succeeded || !SettingsService.to.app.enableAutoCheckUpdate.v || !hasNewVersion()) {
-        return;
-      }
-      await showDialog<void>(
-        context: context,
-        useRootNavigator: true,
-        builder: widget.updatePromptBuilder ?? (_) => const NewVersionDialog(),
-      );
     } catch (error, stackTrace) {
-      log('Startup update check skipped: $error', name: 'HomePage', error: error, stackTrace: stackTrace);
+      log('Version info init failed: $error', name: 'HomePage', error: error, stackTrace: stackTrace);
     }
   }
 

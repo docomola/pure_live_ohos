@@ -24,7 +24,7 @@ class FavoritePage extends GetView<FavoriteController> {
           return Scaffold(
             appBar: AppBar(
               centerTitle: true,
-              leading: showAction ? const MenuButton() : null,
+              leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
               actions: showAction ? [CommonAppBarActions()] : null,
               title: ScrollableTabBar(
                 key: const ValueKey('favorite-status-tabs'),

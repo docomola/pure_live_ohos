@@ -90,7 +90,8 @@ export class GlassNavBridge {
       AppStorage.setOrCreate<GlassNavItem[]>(GLASS_NAV_ITEMS_KEY, items);
       AppStorage.setOrCreate<number>(GLASS_NAV_SELECTED_KEY, payload.selected);
       AppStorage.setOrCreate<boolean>(GLASS_NAV_VISIBLE_KEY, payload.visible);
-      hilog.info(DOMAIN, TAG, 'configure items=%{public}d selected=%{public}d', items.length, payload.selected);
+      hilog.info(DOMAIN, TAG, 'configure items=%{public}d selected=%{public}d visible=%{public}s', items.length,
+        payload.selected, payload.visible ? 'on' : 'off');
     } catch (error) {
       hilog.error(DOMAIN, TAG, 'configure failed: %{public}s', (error as Error).message);
     }
@@ -108,6 +109,7 @@ export class GlassNavBridge {
   private applyVisible(raw: string): void {
     try {
       const payload = JSON.parse(raw) as VisiblePayload;
+      hilog.info(DOMAIN, TAG, 'setVisible=%{public}s', payload.visible ? 'on' : 'off');
       AppStorage.setOrCreate<boolean>(GLASS_NAV_VISIBLE_KEY, payload.visible);
     } catch (error) {
       hilog.error(DOMAIN, TAG, 'setVisible failed: %{public}s', (error as Error).message);

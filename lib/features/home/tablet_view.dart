@@ -69,6 +69,15 @@ class HomeTabletView extends StatelessWidget {
                       ),
                     );
                     break;
+                  case HomeMenu.settings:
+                    destinations.add(
+                      NavigationRailDestination(
+                        icon: const Icon(Remix.settings_5_line),
+                        selectedIcon: const Icon(Remix.settings_5_fill),
+                        label: Text(i18n('settings_title')),
+                      ),
+                    );
+                    break;
                 }
               }
             }
@@ -89,7 +98,8 @@ class HomeTabletView extends StatelessWidget {
                   leading: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Padding(padding: EdgeInsets.all(12), child: MenuButton()),
+                      // 菜单项已并入「设置」页签，桌面端仍保留「新窗口播放」入口。
+                      if (MenuButton.hasItems) const Padding(padding: EdgeInsets.all(12), child: MenuButton()),
                       Obx(
                         () => SettingsService.to.app.enableMultiView.v
                             ? Padding(

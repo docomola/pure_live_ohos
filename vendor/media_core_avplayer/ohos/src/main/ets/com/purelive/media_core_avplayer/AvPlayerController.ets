@@ -10,6 +10,7 @@
  */
 
 import { media } from '@kit.MediaKit';
+import { audio } from '@kit.AudioKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SurfaceTextureEntry, TextureRegistry } from '@ohos/flutter_ohos';
@@ -77,6 +78,12 @@ export class AvPlayerController {
   private bufferingActive: boolean = false;
   private lastBufferPercent: number = -1;
   private lastBufferEmitMs: number = 0;
+  /** `CACHED_DURATION` 诊断日志的节流时间戳（0 表示还没打过）。 */
+  private lastCachedLogMs: number = 0;
+  /** 已缓存可播时长（毫秒），由 `CACHED_DURATION` 上报。 */
+  private cachedMs: number = 0;
+  /** buffering 开始时刻，用来算这次卡了多久。 */
+  private bufferingStartedAt: number = 0;
 
   constructor(
     playerId: number,
@@ -119,6 +126,8 @@ export class AvPlayerController {
     this.wantPlay = false;
     this.bufferingActive = false;
     this.lastBufferPercent = -1;
+    this.cachedMs = 0;
+    this.bufferingStartedAt = 0;
 
     // A new source can only be handed to an idle player.
     if (this.state !== 'idle') {
@@ -189,6 +198,18 @@ export class AvPlayerController {
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'stop failed: %{public}s', this.describe(error));
     }
+  }
+
+  /** 把缓冲状态变化去重后上抛。 */
+  private setBuffering(active: boolean): void {
+    if (this.bufferingActive === active) {
+      return;
+    }
+    this.bufferingActive = active;
+    if (!active) {
+      this.lastBufferPercent = -1;
+    }
+    this.emit({ 'playerId': this.playerId, 'type': 'buffering', 'buffering': active });
   }
 
   seek(positionMs: number): void {
@@ -266,6 +287,14 @@ export class AvPlayerController {
       this.onStateChange(player, state);
     });
 
+    // 音频焦点被其他会话抢走 / 释放时系统会这里报一次。
+    // 诊断"开播后被自动暂停"时，这条日志是唯一能区分"系统中断"和
+    // "应用自己 pause"的证据。
+    player.on('audioInterrupt', (event: audio.InterruptEvent) => {
+      hilog.info(DOMAIN, TAG, 'player %{public}d audioInterrupt eventType=%{public}d hint=%{public}d force=%{public}d',
+        this.playerId, event.eventType, event.hintType, event.forceType);
+    });
+
     player.on('error', (error: BusinessError) => {
       // The code lands in the Dart error path, which is what the recovery
       // ladder observes; the message is what a user sees.
@@ -293,19 +322,37 @@ export class AvPlayerController {
     });
 
     player.on('bufferingUpdate', (infoType: media.BufferingInfoType, value: number) => {
+      if (infoType === media.BufferingInfoType.BUFFERING_START ||
+        infoType === media.BufferingInfoType.BUFFERING_END) {
+        hilog.info(DOMAIN, TAG, 'player %{public}d buffering %{public}s',
+          this.playerId, infoType === media.BufferingInfoType.BUFFERING_START ? 'start' : 'end');
+      }
       if (infoType === media.BufferingInfoType.BUFFERING_START) {
-        if (this.bufferingActive) {
-          return;
-        }
-        this.bufferingActive = true;
-        this.emit({ 'playerId': this.playerId, 'type': 'buffering', 'buffering': true });
+        this.bufferingStartedAt = Date.now();
+        this.setBuffering(true);
       } else if (infoType === media.BufferingInfoType.BUFFERING_END) {
+        // 停顿时长 + 恢复瞬间的缓存水位：判定这段等待是水位线要求还是网络不够。
+        const stalledMs = this.bufferingStartedAt === 0 ? -1 : Date.now() - this.bufferingStartedAt;
+        hilog.info(DOMAIN, TAG, 'player %{public}d buffering end: stalled=%{public}dms cached=%{public}dms',
+          this.playerId, stalledMs, Math.round(this.cachedMs));
+        this.bufferingStartedAt = 0;
+        this.setBuffering(false);
+      } else if (infoType === media.BufferingInfoType.CACHED_DURATION) {
+        // 已下载可播的时长（毫秒）。起播那几秒到底是在灌水位还是网络断流，
+        // 只有这条能给出答案：值持续上涨而画面还没出来 = 在水位线以下等待。
+        this.cachedMs = Math.max(0, value);
+        // 只在缓冲中打点：正常播放时每秒一条会把 hilog 刷满，而卡顿定位
+        // 需要的恰恰是"缓冲时缓存涨了多少"。
         if (!this.bufferingActive) {
           return;
         }
-        this.bufferingActive = false;
-        this.lastBufferPercent = -1;
-        this.emit({ 'playerId': this.playerId, 'type': 'buffering', 'buffering': false });
+        const now = Date.now();
+        if (this.lastCachedLogMs !== 0 && now - this.lastCachedLogMs < 1000) {
+          return;
+        }
+        this.lastCachedLogMs = now;
+        hilog.info(DOMAIN, TAG, 'player %{public}d cached=%{public}dms',
+          this.playerId, Math.round(this.cachedMs));
       } else if (infoType === media.BufferingInfoType.BUFFERING_PERCENT) {
         const now = Date.now();
         const changed = this.lastBufferPercent < 0 || Math.abs(value - this.lastBufferPercent) >= 1;
@@ -335,6 +382,37 @@ export class AvPlayerController {
     });
   }
 
+  /// 起播/止播水位线与缓冲区上限。只在 `initialized` 状态可设，失败不影响播放。
+  ///
+  /// 两个字段的单位完全不同，写反等于没设（官方《在线视频播放卡顿优化》）：
+  /// * `preferredBufferDuration` —— 缓冲区大小上限，**单位 MB，最大 20**。
+  /// * `preferredBufferDurationForPlaying` —— 起播/止播水位线，**单位秒**，
+  ///   官方示例给 0.3（"起播水位线 = 0.3 秒 × 码率"）。缓存低于它暂停等待，
+  ///   重新涨回它才恢复。
+  ///
+  /// 直播实测（弱网 ~600 kbps / 码率 558 kbps）：原先 prepared 时只有
+  /// 1.1 s 缓存就直接开播，播 0.2 s 就欠载，之后要等缓存重新涨起来才恢复，
+  /// 用户看到的就是"播一下、停几秒、再播"。把缓冲区上限放到 20 MB、
+  /// 水位线抬到 [PLAY_WATERLINE_SECONDS]，让第一次起播就带够缓冲。
+  private static readonly PLAY_WATERLINE_SECONDS: number = 1;
+  private static readonly BUFFER_CAP_MB: number = 20;
+
+  private async applyPlaybackStrategy(player: media.AVPlayer): Promise<void> {
+    try {
+      const strategy: media.PlaybackStrategy = {
+        preferredBufferDuration: AvPlayerController.BUFFER_CAP_MB,
+        preferredBufferDurationForPlaying: AvPlayerController.PLAY_WATERLINE_SECONDS,
+        // prepared 后先画出第一帧：等待缓冲时画面已经在了，不是黑屏。
+        showFirstFrameOnPrepare: true
+      };
+      await player.setPlaybackStrategy(strategy);
+      hilog.info(DOMAIN, TAG, 'playback strategy: waterline=%{public}dms cap=%{public}dMB',
+        Math.round(AvPlayerController.PLAY_WATERLINE_SECONDS * 1000), AvPlayerController.BUFFER_CAP_MB);
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, 'setPlaybackStrategy failed: %{public}s', this.describe(error));
+    }
+  }
+
   private onStateChange(player: media.AVPlayer, state: media.AVPlayerState): void {
     if (state === 'initialized') {
       // The surface must be attached before prepare(); attaching it later
@@ -344,8 +422,14 @@ export class AvPlayerController {
       } catch (error) {
         hilog.warn(DOMAIN, TAG, 'attach surface failed: %{public}s', this.describe(error));
       }
-      player.prepare().catch((error: BusinessError) => {
-        this.reportError(error.code, `prepare failed: ${error.message}`);
+      // 直播是"边下边播"，默认缓冲水位偏低：网络只要短暂低于码率，
+      // 缓冲立刻见底 → 画面卡住几秒再回来（真机上稳定复现"开播 3 秒后
+      // 停 5 秒"）。这里把目标缓冲抬到 5 秒、重新起播水位 2 秒，用延迟换
+      // 平滑；对直播来说 5 秒延迟仍然可用，卡顿才是致命的。
+      void this.applyPlaybackStrategy(player).then(() => {
+        player.prepare().catch((error: BusinessError) => {
+          this.reportError(error.code, `prepare failed: ${error.message}`);
+        });
       });
       return;
     }
