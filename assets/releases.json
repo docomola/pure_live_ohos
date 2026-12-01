@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.2.0",
+    "title": "Pure Live 鸿蒙版 v1.2.0",
+    "date": "2026-11-29",
+    "github": "https://github.com/docomola/pure_live_ohos/releases/tag/v1.2.0",
+    "author": {
+      "name": "docomola",
+      "avatar": "https://avatars.githubusercontent.com/u/133315191?v=4",
+      "profile": "https://github.com/docomola"
+    },
+    "changelog": "## Pure Live 鸿蒙版 v1.2.0\n\n设置升为底栏固定页签，同时修掉播放链路上三个最影响使用的体验问题：进直播间「播一下、停几秒、再播」、全屏返回丢页面、控制栏点一下就消失。\n\n### ✨ 新增\n\n- **底栏末位新增「设置」页签**：不参与「导航显示设置」里的显隐与拖动排序，始终钉在最后一位；5 项时胶囊宽度由 252vp 放宽到 300vp。\n- **关于 / 历史记录 / 备份与恢复并入设置页**：历史记录进「数据管理」，备份沿用「备份管理」，关于单独成组。\n- **加入社区**：Telegram 频道、Telegram 群、QQ 群（弹二维码 + 跳转链接）。\n- **赞赏支持**：微信 / 支付宝赞赏码。\n- **起播遮挡层**：进直播间先用房间封面 + 「正在缓冲…」盖住画面，连续干净播放 1.2 秒后才淡出揭开；换台、换清晰度会重新盖上，15 秒兜底。\n- **缓冲指示器**：中途卡顿在画面中心显示转圈（320 ms 延迟亮起，短暂自愈不会闪一下）。\n\n### 🛠 修复\n\n- **进直播间「播一下 → 停几秒 → 再播」**\n  实测 AVPlayer 在 `prepared` 时只缓存 0.5~1.6 s 就起播，弱网下 0.2~2 s 内必然欠载；而恢复播放要等缓存重新涨到 4.4~5.5 s（`CACHED_DURATION` 实测，四次一致）。`setPlaybackStrategy` 改不动这个恢复门槛，`prepared` 之后先预灌再 `play()` 也不可取（未播放时播放器会停止预取）。因此改为在 UI 层遮蔽这段等待：起播显示封面 + 转圈，播稳后再揭开。原生侧同时纠正缓冲策略语义（`preferredBufferDuration` 是**缓冲区上限 MB**、`preferredBufferDurationForPlaying` 才是**秒级水位线**），并打开 `showFirstFrameOnPrepare`。\n- **全屏后返回跳到首页、底栏页签消失**\n  ArkUI 的 `onBackPress()` 原来只发一个没人监听的内部事件并 `return true`，返回键被吞掉，引擎的 popRoute 直接把直播间路由弹掉。新增 `SystemBackBridge` 把返回键原样交给 Dart，按「退出全屏 / 小窗 → 关弹层 → pop 路由 → 退出应用」四级处理；底栏侧让首页壳在首帧无条件重推一次可见性并清空原生去重缓存。\n- **播放页点屏幕控制栏立刻消失**\n  自动隐藏时间 5 s → 8 s，并加 1.5 s「刚亮起」宽限期，区分「叫出控制栏」与「收回控制栏」，刚弹出的控制栏不会被第一下点击直接收起。\n- **缓冲中播放键误显示为「播放」**：改用传输态（含缓冲）判断，缓冲时仍显示暂停图标，避免误点把流停掉。\n\n### 📦 安装\n\n本版提供**未签名 HAP**（`pure_live_ohos-1.2.0-unsigned.hap`），需要用自己的发布证书与 Profile 签名后再安装：\n\n```bash\njava -jar \"$DEVECO_SDK_HOME/default/openharmony/toolchains/lib/hap-sign-tool.jar\" sign-app \\\n  -mode localSign \\\n  -keyAlias \"<alias>\" -keyPwd \"<keyPwd>\" \\\n  -keystoreFile \"<release.p12>\" -keystorePwd \"<storePwd>\" \\\n  -appCertFile \"<release.cer>\" -profileFile \"<release.p7b>\" \\\n  -inFile pure_live_ohos-1.2.0-unsigned.hap -outFile pure_live_ohos-1.2.0.hap\n\nhdc install -r pure_live_ohos-1.2.0.hap\nhdc shell aa start -b com.purelive.pure_live -a EntryAbility\n```\n\n没有发布证书的话，用 DevEco Studio 打开 `ohos/` 工程、在 `Project Structure → Signing Configs` 里勾自动签名（debug 证书），再自行构建 `entry-default-signed.hap` 安装。\n\n### ⚠️ 已知限制\n\n- 起播那几秒的物理等待没有消除，只是被封面与转圈遮蔽；彻底解决需要码率自适应（弱网自动降一档清晰度或切 CDN 线路），尚未实现。\n- 不支持 RTMP（AVPlayer 限制）。\n- 仅适配手机，未适配 TV / 桌面端。\n\n完整逐条说明见 [RELEASE_NOTES_OHOS.md](https://github.com/docomola/pure_live_ohos/blob/master/RELEASE_NOTES_OHOS.md)。",
+    "files": [
+      {
+        "name": "pure_live_ohos-1.2.0-unsigned.hap",
+        "size": "81.11mb",
+        "downloads": 63,
+        "url": "https://github.com/docomola/pure_live_ohos/releases/download/v1.2.0/pure_live_ohos-1.2.0-unsigned.hap"
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "title": "Pure Live 鸿蒙版 v1.1.0",
     "date": "2026-11-21",
@@ -14,7 +34,7 @@
       {
         "name": "pure_live_ohos-1.1.0.hap",
         "size": "68.69mb",
-        "downloads": 99,
+        "downloads": 108,
         "url": "https://github.com/docomola/pure_live_ohos/releases/download/v1.1.0/pure_live_ohos-1.1.0.hap"
       }
     ]
@@ -34,7 +54,7 @@
       {
         "name": "pure_live_ohos.hap",
         "size": "68.39mb",
-        "downloads": 13,
+        "downloads": 15,
         "url": "https://github.com/docomola/pure_live_ohos/releases/download/ohos-debug-1.0.0/pure_live_ohos-release.hap"
       }
     ]
@@ -54,91 +74,91 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 2396,
+        "downloads": 2520,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/ANDROID_SHA256SUM.txt"
       },
       {
         "name": "BUILD_METADATA.json",
         "size": "0.0mb",
-        "downloads": 539,
+        "downloads": 559,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/BUILD_METADATA.json"
       },
       {
         "name": "PureLive-3.1.19-4108-android-arm64-v8a",
         "size": "132.39mb",
-        "downloads": 23410,
+        "downloads": 23954,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-android-arm64-v8a-release.apk"
       },
       {
         "name": "PureLive-3.1.19-4108-android-armeabi-v7a",
         "size": "112.97mb",
-        "downloads": 2628,
+        "downloads": 2705,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-android-armeabi-v7a-release.apk"
       },
       {
         "name": "PureLive-3.1.19-4108-android-x86_64",
         "size": "140.36mb",
-        "downloads": 1646,
+        "downloads": 1707,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-android-x86_64-release.apk"
       },
       {
         "name": "PureLive-3.1.19-4108-ios-arm64-trollstore.ipa",
         "size": "63.76mb",
-        "downloads": 3170,
+        "downloads": 3309,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-ios-arm64-trollstore.ipa"
       },
       {
         "name": "PureLive-3.1.19-4108-ios-arm64-unsigned-app.zip",
         "size": "63.21mb",
-        "downloads": 716,
+        "downloads": 736,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-ios-arm64-unsigned-app.zip"
       },
       {
         "name": "PureLive-3.1.19-4108-linux-x64.deb",
         "size": "53.39mb",
-        "downloads": 470,
+        "downloads": 485,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-linux-x64.deb"
       },
       {
         "name": "PureLive-3.1.19-4108-linux-x64.tar.gz",
         "size": "61.89mb",
-        "downloads": 527,
+        "downloads": 546,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-linux-x64.tar.gz"
       },
       {
         "name": "PureLive-3.1.19-4108-linux-x64.zip",
         "size": "62.29mb",
-        "downloads": 556,
+        "downloads": 574,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-linux-x64.zip"
       },
       {
         "name": "PureLive-3.1.19-4108-macos-universal.dmg",
         "size": "118.59mb",
-        "downloads": 868,
+        "downloads": 892,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-macos-universal.dmg"
       },
       {
         "name": "PureLive-3.1.19-4108-macos-universal.zip",
         "size": "105.3mb",
-        "downloads": 380,
+        "downloads": 389,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-macos-universal.zip"
       },
       {
         "name": "PureLive-3.1.19-4108-windows-x64-portable.zip",
         "size": "81.5mb",
-        "downloads": 4084,
+        "downloads": 4176,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-windows-x64-portable.zip"
       },
       {
         "name": "PureLive-3.1.19-4108-windows-x64-setup.exe",
         "size": "62.86mb",
-        "downloads": 9221,
+        "downloads": 9460,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-windows-x64-setup.exe"
       },
       {
         "name": "PureLive-3.1.19-4108-windows-x64.msix",
         "size": "87.41mb",
-        "downloads": 1141,
+        "downloads": 1182,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.19/PureLive-3.1.19-4108-windows-x64.msix"
       }
     ]
@@ -158,19 +178,19 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 358,
+        "downloads": 370,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.18/ANDROID_SHA256SUM.txt"
       },
       {
         "name": "BUILD_METADATA.json",
         "size": "0.0mb",
-        "downloads": 39,
+        "downloads": 40,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.18/BUILD_METADATA.json"
       },
       {
         "name": "PureLive-3.1.18-4107-android-arm64-v8a",
         "size": "132.45mb",
-        "downloads": 3782,
+        "downloads": 3787,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.18/PureLive-3.1.18-4107-android-arm64-v8a-release.apk"
       },
       {
@@ -218,7 +238,7 @@
       {
         "name": "PureLive-3.1.18-4107-macos-universal.dmg",
         "size": "118.15mb",
-        "downloads": 108,
+        "downloads": 109,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.18/PureLive-3.1.18-4107-macos-universal.dmg"
       },
       {
@@ -242,7 +262,7 @@
       {
         "name": "PureLive-3.1.18-4107-windows-x64.msix",
         "size": "87.41mb",
-        "downloads": 161,
+        "downloads": 162,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.18/PureLive-3.1.18-4107-windows-x64.msix"
       }
     ]
@@ -262,7 +282,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 823,
+        "downloads": 833,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.17/ANDROID_SHA256SUM.txt"
       },
       {
@@ -274,13 +294,13 @@
       {
         "name": "PureLive-3.1.17-4106-android-arm64-v8a",
         "size": "137.85mb",
-        "downloads": 11335,
+        "downloads": 11341,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.17/PureLive-3.1.17-4106-android-arm64-v8a-release.apk"
       },
       {
         "name": "PureLive-3.1.17-4106-android-armeabi-v7a",
         "size": "116.7mb",
-        "downloads": 877,
+        "downloads": 878,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.17/PureLive-3.1.17-4106-android-armeabi-v7a-release.apk"
       },
       {
@@ -354,25 +374,25 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 266,
+        "downloads": 276,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.6/ANDROID_SHA256SUM.txt"
       },
       {
         "name": "BUILD_METADATA.json",
         "size": "0.0mb",
-        "downloads": 21,
+        "downloads": 22,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.6/BUILD_METADATA.json"
       },
       {
         "name": "PureLive-3.1.6-4105-android-arm64-v8a",
         "size": "137.81mb",
-        "downloads": 1754,
+        "downloads": 1756,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.6/PureLive-3.1.6-4105-android-arm64-v8a-release.apk"
       },
       {
         "name": "PureLive-3.1.6-4105-android-armeabi-v7a",
         "size": "116.1mb",
-        "downloads": 150,
+        "downloads": 151,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.6/PureLive-3.1.6-4105-android-armeabi-v7a-release.apk"
       },
       {
@@ -384,7 +404,7 @@
       {
         "name": "PureLive-3.1.6-4105-ios-arm64-trollstore.ipa",
         "size": "62.16mb",
-        "downloads": 105,
+        "downloads": 106,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.6/PureLive-3.1.6-4105-ios-arm64-trollstore.ipa"
       },
       {
@@ -446,7 +466,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 387,
+        "downloads": 396,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.5/ANDROID_SHA256SUM.txt"
       },
       {
@@ -538,7 +558,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 661,
+        "downloads": 669,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.4/ANDROID_SHA256SUM.txt"
       },
       {
@@ -598,7 +618,7 @@
       {
         "name": "PureLive-3.1.4-4103-windows-x64-portable.zip",
         "size": "75.13mb",
-        "downloads": 1062,
+        "downloads": 1067,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.4/PureLive-3.1.4-4103-windows-x64-portable.zip"
       },
       {
@@ -630,7 +650,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 411,
+        "downloads": 419,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.3/ANDROID_SHA256SUM.txt"
       },
       {
@@ -722,7 +742,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 740,
+        "downloads": 748,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.2/ANDROID_SHA256SUM.txt"
       },
       {
@@ -734,13 +754,13 @@
       {
         "name": "PureLive-3.1.2-4100-android-arm64-v8a",
         "size": "120.42mb",
-        "downloads": 7745,
+        "downloads": 7746,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.2/PureLive-3.1.2-4100-android-arm64-v8a-release.apk"
       },
       {
         "name": "PureLive-3.1.2-4100-android-armeabi-v7a",
         "size": "101.18mb",
-        "downloads": 570,
+        "downloads": 571,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.2/PureLive-3.1.2-4100-android-armeabi-v7a-release.apk"
       },
       {
@@ -814,7 +834,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 392,
+        "downloads": 400,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.1/ANDROID_SHA256SUM.txt"
       },
       {
@@ -826,7 +846,7 @@
       {
         "name": "PureLive-3.1.1-4099-android-arm64-v8a",
         "size": "120.42mb",
-        "downloads": 2288,
+        "downloads": 2289,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.1/PureLive-3.1.1-4099-android-arm64-v8a-release.apk"
       },
       {
@@ -906,7 +926,7 @@
       {
         "name": "ANDROID_SHA256SUM.txt",
         "size": "0.0mb",
-        "downloads": 330,
+        "downloads": 335,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.1.0/ANDROID_SHA256SUM.txt"
       },
       {
@@ -1102,7 +1122,7 @@
       {
         "name": "PureLive-3.0.8-4096-android-arm64-v8a",
         "size": "112.97mb",
-        "downloads": 4010,
+        "downloads": 4012,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.0.8/PureLive-3.0.8-4096-android-arm64-v8a-release.apk"
       },
       {
@@ -1150,7 +1170,7 @@
       {
         "name": "PureLive-3.0.8-4096-windows-x64-portable.zip",
         "size": "73.54mb",
-        "downloads": 433,
+        "downloads": 438,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.0.8/PureLive-3.0.8-4096-windows-x64-portable.zip"
       },
       {
@@ -1292,7 +1312,7 @@
       {
         "name": "PureLive-3.0.5-4093-android-armeabi-v7a",
         "size": "100.18mb",
-        "downloads": 187,
+        "downloads": 189,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.0.5/PureLive-3.0.5-4093-android-armeabi-v7a-release.apk"
       },
       {
@@ -1378,13 +1398,13 @@
       {
         "name": "PureLive-3.0.4-4092-android-arm64-v8a",
         "size": "112.75mb",
-        "downloads": 1556,
+        "downloads": 1557,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.0.4/PureLive-3.0.4-4092-android-arm64-v8a-release.apk"
       },
       {
         "name": "PureLive-3.0.4-4092-android-armeabi-v7a",
         "size": "100.17mb",
-        "downloads": 135,
+        "downloads": 136,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v3.0.4/PureLive-3.0.4-4092-android-armeabi-v7a-release.apk"
       },
       {
@@ -1476,7 +1496,7 @@
       {
         "name": "PureLive-2.9.8-4087-android-armeabi-v7a",
         "size": "100.13mb",
-        "downloads": 218,
+        "downloads": 219,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.9.8/PureLive-2.9.8-4087-android-armeabi-v7a-release.apk"
       },
       {
@@ -1746,13 +1766,13 @@
       {
         "name": "PureLive-2.9.4-4083-android-arm64-v8a",
         "size": "113.74mb",
-        "downloads": 500,
+        "downloads": 502,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.9.4/PureLive-2.9.4-4083-android-arm64-v8a.apk"
       },
       {
         "name": "PureLive-2.9.4-4083-android-armeabi-v7a",
         "size": "100.85mb",
-        "downloads": 45,
+        "downloads": 47,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.9.4/PureLive-2.9.4-4083-android-armeabi-v7a.apk"
       },
       {
@@ -1844,7 +1864,7 @@
       {
         "name": "PureLive-2.7.0-4077-android-armeabi-v7a",
         "size": "101.61mb",
-        "downloads": 244,
+        "downloads": 248,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.7.0/PureLive-2.7.0-4077-android-armeabi-v7a-release.apk"
       },
       {
@@ -1948,7 +1968,7 @@
       {
         "name": "PureLive-2.6.0-4076-armeabi-v7a",
         "size": "101.38mb",
-        "downloads": 101,
+        "downloads": 102,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.6.0/PureLive-2.6.0-4076-armeabi-v7a-release.apk"
       },
       {
@@ -2234,7 +2254,7 @@
       {
         "name": "PureLive-2.2.0-58-arm64-v8a",
         "size": "122.37mb",
-        "downloads": 2740,
+        "downloads": 2741,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.2.0/PureLive-2.2.0-58-arm64-v8a-release.apk"
       },
       {
@@ -2500,7 +2520,7 @@
       {
         "name": "arm64-v8a",
         "size": "122.69mb",
-        "downloads": 6399,
+        "downloads": 6401,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.23/app-arm64-v8a-release.apk"
       },
       {
@@ -2556,13 +2576,13 @@
       {
         "name": "arm64-v8a",
         "size": "122.25mb",
-        "downloads": 14369,
+        "downloads": 14370,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.22/app-arm64-v8a-release.apk"
       },
       {
         "name": "armeabi-v7a",
         "size": "109.11mb",
-        "downloads": 2230,
+        "downloads": 2233,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.22/app-armeabi-v7a-release.apk"
       },
       {
@@ -2606,7 +2626,7 @@
       {
         "name": "arm64-v8a",
         "size": "126.58mb",
-        "downloads": 6520,
+        "downloads": 6522,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.21/app-arm64-v8a-release.apk"
       },
       {
@@ -2656,13 +2676,13 @@
       {
         "name": "arm64-v8a",
         "size": "120.69mb",
-        "downloads": 4121,
+        "downloads": 4124,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.20/app-arm64-v8a-release.apk"
       },
       {
         "name": "armeabi-v7a",
         "size": "106.36mb",
-        "downloads": 412,
+        "downloads": 413,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.20/app-armeabi-v7a-release.apk"
       },
       {
@@ -2674,19 +2694,19 @@
       {
         "name": "PureLive-2.0.20+31-macOS.dmg",
         "size": "93.41mb",
-        "downloads": 120,
+        "downloads": 121,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.20/PureLive-2.0.20%2B31-macOS.dmg"
       },
       {
         "name": "PureLive-2.0.20+31-windows-x64-setup.exe",
         "size": "55.68mb",
-        "downloads": 1120,
+        "downloads": 1123,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.20/PureLive-2.0.20%2B31-windows-x64-setup.exe"
       },
       {
         "name": "PureLive-2.0.20+31-windows-x64.msix",
         "size": "77.68mb",
-        "downloads": 287,
+        "downloads": 288,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.20/PureLive-2.0.20%2B31-windows-x64.msix"
       }
     ]
@@ -2792,7 +2812,7 @@
       {
         "name": "PureLive-2.0.18+29-fvp-macOS.dmg",
         "size": "78.35mb",
-        "downloads": 71,
+        "downloads": 72,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.18/PureLive-2.0.18%2B29-fvp-macOS.dmg"
       },
       {
@@ -2848,19 +2868,19 @@
       {
         "name": "arm64-v8a",
         "size": "79.3mb",
-        "downloads": 2630,
+        "downloads": 2632,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.16/app-arm64-v8a-release.apk"
       },
       {
         "name": "armeabi-v7a-fvp",
         "size": "62.49mb",
-        "downloads": 198,
+        "downloads": 199,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.16/app-armeabi-v7a-fvp.apk"
       },
       {
         "name": "armeabi-v7a",
         "size": "71.3mb",
-        "downloads": 300,
+        "downloads": 301,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.16/app-armeabi-v7a-release.apk"
       },
       {
@@ -2890,13 +2910,13 @@
       {
         "name": "PureLive-2.0.16+27-fvp-windows-x64.msix",
         "size": "43.64mb",
-        "downloads": 254,
+        "downloads": 257,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.16/PureLive-2.0.16%2B27-fvp-windows-x64.msix"
       },
       {
         "name": "PureLive-2.0.16+27-macOS.dmg",
         "size": "58.09mb",
-        "downloads": 92,
+        "downloads": 93,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.16/PureLive-2.0.16%2B27-macOS.dmg"
       },
       {
@@ -3028,7 +3048,7 @@
       {
         "name": "arm64-v8a",
         "size": "67.95mb",
-        "downloads": 924,
+        "downloads": 925,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.13/app-arm64-v8a-release.apk"
       },
       {
@@ -3040,7 +3060,7 @@
       {
         "name": "x86_64",
         "size": "77.15mb",
-        "downloads": 85,
+        "downloads": 86,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.13/app-x86_64-release.apk"
       },
       {
@@ -3444,7 +3464,7 @@
       {
         "name": "2.0.3-arm64-v8a-TV",
         "size": "47.54mb",
-        "downloads": 1037,
+        "downloads": 1038,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v2.0.3/2.0.3-app-arm64-v8a-release-TV.apk"
       },
       {
@@ -3652,7 +3672,7 @@
       {
         "name": "armeabi-v7a",
         "size": "50.12mb",
-        "downloads": 443,
+        "downloads": 444,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v1.9.8/app-armeabi-v7a-release.apk"
       },
       {
@@ -3919,7 +3939,7 @@
       {
         "name": "armeabi-v7a",
         "size": "28.95mb",
-        "downloads": 1068,
+        "downloads": 1072,
         "url": "https://github.com/liuchuancong/pure_live/releases/download/v1.8.9/app-armeabi-v7a-release.apk"
       },
       {
